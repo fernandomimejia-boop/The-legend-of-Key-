@@ -274,6 +274,85 @@ def simular_turnos(participantes):
     return orden_de_accion
 
 
+# Constantes del combate final (checkpoint final)
+VIDA_LINK = 150
+CURACION = 40
+UMBRAL_CURACION = 50
+OBJETOS_CURATIVOS = ["Jarra Mágica", "Fragmento de Corazón"]
+
+
+def combate_final(mochila):
+    """
+    Combate contra Vaati y su guardián con una COLA DE TURNOS (deque).
+
+    Cola inicial: Link -> Moblin guardián -> Vaati.
+        - En cada turno, popleft() saca al participante del frente y actúa.
+        - Si sigue vivo, append() lo vuelve a formar al final (Round Robin).
+        - Si ya fue derrotado, NO se vuelve a formar: sale de la cola.
+    Link ataca primero al guardián y luego a Vaati. Si su vida baja de
+    UMBRAL_CURACION y tiene un objeto curativo en la bolsa (lista del
+    inventario), lo usa: recupera CURACION y el objeto se gasta.
+    El 'Brazalete de Fuerza' sube el daño de Link.
+
+    Las vidas y el daño se guardan en DICCIONARIOS (consulta O(1)).
+    Con estos números Link siempre gana (siempre llega con 150 de vida), así
+    que la partida tiene un final asegurado.
+
+    Retorna un diccionario: {"victoria", "rondas", "vida_link", "objetos_usados"}.
+    Complejidad: O(t), t = turnos del combate (cada turno es O(1) por
+    popleft/append y las consultas a los diccionarios).
+    """
+    if not isinstance(mochila, list):
+        mochila = []
+    participantes = deque(["Link", "Moblin guardián", "Vaati"])
+    vidas = {"Link": VIDA_LINK, "Moblin guardián": 30, "Vaati": 100}
+    dano = {"Link": 30 if "Brazalete de Fuerza" in mochila else 20,
+            "Moblin guardián": 10, "Vaati": 20}
+    curativos = [o for o in OBJETOS_CURATIVOS if o in mochila]
+    usados = []
+    ronda = 0
+    turnos = 0
+
+    print("\n================ COMBATE FINAL ================")
+    print("🌀 Vaati desciende entre remolinos junto a su Moblin guardián.")
+    while vidas["Vaati"] > 0 and vidas["Link"] > 0 and turnos < 100:
+        actual = participantes.popleft()                 # O(1): sale del frente
+        turnos += 1
+        if vidas[actual] <= 0:
+            print(f"   ({actual} fue derrotado y sale de la cola de turnos)")
+            continue
+        if actual == "Link":
+            ronda += 1
+            orden = " -> ".join(["Link"] + [p for p in participantes if vidas[p] > 0])
+            print(f"\n  Ronda {ronda} | cola: {orden} | vida de Link: {vidas['Link']}")
+            objetivo = "Moblin guardián" if vidas["Moblin guardián"] > 0 else "Vaati"
+            vidas[objetivo] = max(0, vidas[objetivo] - dano["Link"])
+            print(f"   ⚔️  Link golpea a {objetivo} con la Espada Minish (-{dano['Link']})."
+                  f" Vida de {objetivo}: {vidas[objetivo]}")
+            if vidas[objetivo] == 0:
+                print(f"   💥 ¡{objetivo} cae derrotado!")
+        else:
+            vidas["Link"] = max(0, vidas["Link"] - dano[actual])
+            accion = "lanza una ráfaga de viento oscuro" if actual == "Vaati" else "embiste con su lanza"
+            print(f"   {actual} {accion} (-{dano[actual]}). Vida de Link: {vidas['Link']}")
+            if 0 < vidas["Link"] < UMBRAL_CURACION and curativos:
+                objeto = curativos.pop(0)
+                usados.append(objeto)
+                vidas["Link"] += CURACION
+                print(f"   ✨ Link usa {objeto} y recupera {CURACION} de vida ({vidas['Link']}).")
+        if vidas[actual] > 0:
+            participantes.append(actual)                 # O(1): vuelve al final
+
+    victoria = vidas["Vaati"] == 0 and vidas["Link"] > 0
+    if victoria:
+        print(f"\n🏆 ¡Link derrota a Vaati en {ronda} rondas, con {vidas['Link']} de vida!")
+    else:
+        print("\n[!] Link se repliega... Vaati sigue en pie.")
+    print("===============================================")
+    return {"victoria": victoria, "rondas": ronda, "vida_link": vidas["Link"],
+            "objetos_usados": usados}
+
+
 def procesar_multiples_eventos(cola_eventos, n):
     """
     Procesa 'n' eventos consecutivos en orden de llegada usando popleft().
@@ -371,5 +450,10 @@ if __name__ == "__main__":
     print("\n--- Sistema de turnos ---")
     combatientes = deque(["Link", "Moblin", "Octorok"])
     simular_turnos(combatientes)
+
+    print("\n--- Combate final ---")
+    print(combate_final(["Espada Minish"]))
+    print(combate_final(["Brazalete de Fuerza", "Jarra Mágica"]))
+    print(combate_final("no es una lista"))
     simular_turnos(deque(["Link", "Keese"]))     # caso límite: menos de 3
     simular_turnos(["Link", "Moblin", "Octorok"])  # caso límite: lista, no deque

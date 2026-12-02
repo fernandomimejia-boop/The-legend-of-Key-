@@ -1,7 +1,7 @@
 # La Leyenda de Zelda: El Ascenso de Vaati
-### Aventura Algorítmica · Checkpoint 3: Mapa como grafo, árbol de misiones y diccionario de estados
+### Aventura Algorítmica · Checkpoint final: juego completo con todas las estructuras integradas
 
-> Link entra al **Palacio de los Vientos**, una mazmorra que cambia en cada partida. Vaati se esconde tras una puerta sellada por el viento: para abrirla, Link debe completar las misiones del palacio, descubrir salas, abrir cofres y vencer a sus secuaces. Cada misión cumplida abre atajos que cambian las rutas del mapa.
+> Link entra al **Palacio de los Vientos**, una mazmorra que cambia en cada partida. Vaati se esconde tras una puerta sellada por el viento: para abrirla, Link debe completar las misiones del palacio, descubrir salas, abrir cofres y vencer a sus secuaces. Cada misión cumplida abre atajos que cambian las rutas del mapa. Al final, Link pelea contra Vaati en un combate por turnos y su puntaje entra al **Libro de Héroes** (ranking).
 
 ## Integrantes del equipo
 
@@ -14,7 +14,7 @@
 | José Arturo Guardado Rivas | [@josearturog54-blip](https://github.com/josearturog54-blip) |
 | Fernando Miguel Mejía Jaco | [@fernandomimejia-boop](https://github.com/fernandomimejia-boop) |
 
-Lo que aportó cada integrante está en la sección **8. Aportes del equipo** (Checkpoint 3) y en **Aportes del equipo (Checkpoint 2)**, al final de este archivo.
+El reparto de la presentación final está en **Checkpoint final · Reparto de la demostración**. Lo que aportó cada integrante en los checkpoints anteriores está en la sección **8. Aportes del equipo** (Checkpoint 3) y en **Aportes del equipo (Checkpoint 2)**, al final de este archivo.
 
 ---
 
@@ -28,7 +28,9 @@ cd The-legend-of-Key-
 python main.py
 ```
 
-Cada módulo también se puede ejecutar solo para ver una demostración de sus funciones y casos límite: `python grafo.py`, `python estado.py`, `python misiones.py`, `python mazmorra.py`, `python historial.py`, `python eventos.py`.
+Cada módulo también se puede ejecutar solo para ver una demostración de sus funciones y casos límite: `python grafo.py`, `python estado.py`, `python misiones.py`, `python mazmorra.py`, `python historial.py`, `python eventos.py`, `python ordenamiento.py`, `python ranking.py`.
+
+El ranking se guarda en `ranking.json`, junto a `main.py`. Ese archivo no se sube al repositorio (está en `.gitignore`); si no existe o está dañado, el juego empieza un ranking nuevo sin cerrarse.
 
 ### Estructura del proyecto
 
@@ -38,13 +40,16 @@ Aventura-Algoritmica/
 ├── grafo.py         # CP3 · Grafo genérico (lista de adyacencia) con BFS y DFS
 ├── misiones.py      # CP3 · Árbol de misiones con recorridos preorden, por niveles y postorden
 ├── estado.py        # CP3 · Diccionario con el estado del mundo
+├── ordenamiento.py  # Final · Merge sort, búsqueda binaria y búsqueda lineal (a mano)
+├── ranking.py       # Final · Ranking de héroes en ranking.json, ordenado con merge sort
 ├── mazmorra.py      # CP2 · Mazmorra recursiva + (CP3) conversión a grafo con atajos
 ├── historial.py     # CP2 · Pila: historial de acciones y deshacer
-├── eventos.py       # CP2 · Cola (deque): eventos del mapa y turnos de combate
+├── eventos.py       # CP2 · Cola (deque): eventos y turnos · Final: combate contra Vaati
 ├── inventario.py    # CP1 · Lista: inventario de Link
 ├── exposicion/
 │   └── arboles.py   # Exposición de árboles (prototipo del árbol de misiones)
 ├── docs/
+│   ├── evidencia_checkpoint_final.txt  # Partida completa del checkpoint final (hasta el final)
 │   ├── evidencia_checkpoint3.txt   # Partida completa del Checkpoint 3
 │   ├── evidencia_checkpoint2.txt   # Partida del Checkpoint 2
 │   ├── diagrama_flujo_usar_objeto.png
@@ -53,6 +58,97 @@ Aventura-Algoritmica/
 ```
 
 Las funciones no se copian en `main.py`: se importan desde cada módulo, y todas llevan su docstring.
+
+---
+
+# Checkpoint final
+
+## Cómo se juega de principio a fin
+
+1. Al iniciar, el juego genera la mazmorra **recursivamente**, la convierte en **grafo** con 2 atajos y sella 3 puertas en el **diccionario** del estado del mundo. Pide el nombre del héroe (Enter = "Link").
+2. Link se mueve sala por sala (opción 1). Cada movimiento se apila en el **historial** (pila), dispara un **evento** (cola), descubre la sala y recoge su tesoro en el **inventario** (lista).
+3. Las **misiones** (árbol) se completan solas cuando se cumple su condición. Dan rupias y abren las puertas selladas: la del jefe se abre al reunir 3 tesoros.
+4. Al entrar a la sala del jefe empieza el **combate final por turnos** (cola `deque`). Link usa sus objetos: el Brazalete de Fuerza sube su daño y la Jarra Mágica o el Fragmento de Corazón lo curan.
+5. Al vencer a Vaati aparece la **pantalla final**: el puntaje entra al **ranking** (ordenado con merge sort) y el jugador elige seguir explorando o terminar.
+
+En cualquier momento se puede deshacer (opciones 4 y 5), buscar rutas (BFS, opción 9), ver zonas aisladas (DFS, opción 10), ordenar la bolsa (merge sort, opción 13) o buscar un objeto (búsqueda binaria, opción 14).
+
+## Mapa de estructuras: qué pide la rúbrica y dónde está
+
+| Estructura | Parte del juego | Archivo y función principal | Opción del menú |
+|---|---|---|---|
+| **Lista** | Inventario (bolsa de Link) | `inventario.py`: `agregar_objeto`, `usar_objeto`, `soltar_objeto` | 2, 3 |
+| **Pila** | Historial y deshacer | `historial.py`: `registrar_accion`, `deshacer_ultima_accion`, `deshacer_multiples` | 4, 5, 6 |
+| **Cola** | Eventos del mapa, turnos y combate final | `eventos.py`: `procesar_siguiente_evento`, `simular_turnos`, `combate_final` | 1, 7, 8 y la sala del jefe |
+| **Recursividad** | Generación de la mazmorra | `mazmorra.py`: `generar_mazmorra` | al iniciar |
+| **Ordenamiento** | Inventario y ranking | `ordenamiento.py`: `merge_sort`; `ranking.py`: `ordenar_por_puntaje` | 13, 15 y pantalla final |
+| **Búsqueda** | Inventario y ranking | `ordenamiento.py`: `busqueda_binaria` (y `busqueda_lineal` para comparar); `ranking.py`: `buscar_heroe` | 14, 15 |
+| **Grafo + BFS + DFS** | Mapa y rutas | `grafo.py`: `ruta_mas_corta`, `dfs`, `componentes_conexas` | 1, 9, 10 |
+| **Árbol** | Misiones | `misiones.py`: `revisar_misiones`, `imprimir_preorden`, `recorrido_por_niveles`, `recompensa_rama` | 11 (y en cada acción) |
+| **Diccionario** | Estado del mundo, vidas del combate | `estado.py`: `crear_estado`, `motivo_sello`, `abrir_puerta`, `resumen_estado` | 12 (y en cada acción) |
+
+## Ordenamiento y búsqueda — `ordenamiento.py` y `ranking.py`
+
+**Merge sort, programado a mano** (no se usa `sorted()` ni `list.sort()`):
+
+```python
+def merge_sort(lista, clave=None, descendente=False):
+    clave = clave or _identidad
+    if len(lista) <= 1:                     # caso base: ya está ordenada
+        return list(lista)
+    mitad = len(lista) // 2
+    izquierda = merge_sort(lista[:mitad], clave, descendente)   # divide
+    derecha = merge_sort(lista[mitad:], clave, descendente)
+    return _mezclar(izquierda, derecha, clave, descendente)     # mezcla
+```
+
+* **Por qué merge sort:** es O(n log n) en **todos** los casos (burbuja o inserción son O(n²) en el peor caso) y es **estable**: si dos partidas empatan en puntaje, queda primero la que se jugó antes. Su costo es O(n) de memoria extra para mezclar.
+* **Por qué búsqueda binaria:** en una lista ordenada cada comparación descarta la mitad, así que hace O(log n) comparaciones. La búsqueda lineal hace O(n). El juego muestra las dos cuentas para compararlas. La lista tiene que estar ordenada **con la misma clave** con la que se busca (nombre en minúsculas).
+* **Ranking:** cada partida se guarda como diccionario en `ranking.json`. Puntaje = rupias + 25 por misión + 5 por sala + 200 si se derrotó a Vaati. Se muestra ordenado de mayor a menor con merge sort, y la búsqueda de un héroe ordena por nombre y luego usa búsqueda binaria.
+
+## Combate final — `eventos.combate_final`
+
+```python
+participantes = deque(["Link", "Moblin guardián", "Vaati"])
+while vidas["Vaati"] > 0 and vidas["Link"] > 0:
+    actual = participantes.popleft()      # O(1): le toca al del frente
+    ...                                   # ataca o, si Link está bajo de vida, usa un objeto curativo
+    if vidas[actual] > 0:
+        participantes.append(actual)      # O(1): vuelve al final (Round Robin)
+```
+
+* La **cola** decide el orden de los turnos. Un participante derrotado no se vuelve a formar, así que sale de la cola.
+* Las vidas y el daño están en **diccionarios** (consulta O(1)). Los objetos curativos salen de la **lista** del inventario cuando se gastan.
+* Link empieza con 150 de vida y siempre gana, así que toda partida tiene un **final** asegurado.
+* Al deshacer, Vaati sigue derrotado y los objetos gastados no vuelven: es la misma regla que los eventos ya vividos.
+
+## Casos límite nuevos del checkpoint final
+
+| Caso | Qué pasa |
+|---|---|
+| Ordenar o buscar con la bolsa vacía | "La bolsa está vacía…" |
+| Buscar con texto vacío o un objeto que no existe | "Escribe el nombre…" / "'Trifuerza' no está en la bolsa" con las comparaciones hechas |
+| Buscar un héroe que no está en el ranking | "'Ganon' no está en el libro de héroes" |
+| `ranking.json` no existe, está vacío o dañado | Ranking nuevo con un aviso; el juego no se cierra |
+| Sin permiso para escribir `ranking.json` | Aviso y la partida sigue |
+| Salir después de la pantalla final (acción repetida) | La partida se registra **una sola vez** |
+| Volver a entrar a la sala del jefe tras deshacer | No hay segundo combate: Vaati ya fue derrotado |
+| Nombre del héroe vacío o muy largo | "Link" por defecto / se recorta a 20 caracteres |
+
+**Pruebas del checkpoint final:** 300 partidas con entradas aleatorias (texto, vacío, `0`, negativos, decimales, fuera de rango) en las 16 opciones, sin un solo error. Un jugador automático que sigue las rutas BFS gana en 300 de 300 mazmorras, incluido el combate final. La salida funciona con la codificación de la consola de Windows (cp1252).
+
+## Evidencia del checkpoint final
+
+`docs/evidencia_checkpoint_final.txt` es una partida completa con la semilla 32: entradas inválidas, ranking vacío, ordenar y buscar en la bolsa (objeto que sí está, que no está y texto vacío), usar un objeto, deshacer tres veces (una con el historial vacío), BFS y DFS con la zona aislada del jefe, las 8 misiones en cascada, el combate final, la pantalla final con el ranking, el árbol de misiones, el estado del mundo, los turnos, el historial y la búsqueda de un héroe en el ranking.
+
+## Checkpoint final · Reparto de la demostración
+
+| Integrante | Parte de la demostración | Estructuras que defiende |
+|---|---|---|
+| Fernando Mejía | Arranque, mazmorra, inventario, ordenamiento y búsqueda | Recursividad, lista, merge sort, búsqueda binaria |
+| Alejandro Esperanza | Mapa y rutas | Grafo, BFS, DFS |
+| Jonathan Delgado | Eventos, estado del mundo, deshacer, robustez | Cola, diccionario, pila |
+| Arturo Guardado | Misiones, combate final, final y ranking | Árbol, cola del combate, ranking |
 
 ---
 
@@ -72,7 +168,11 @@ Las funciones no se copian en `main.py`: se importan desde cada módulo, y todas
 | 10 | Alcanzables y zonas aisladas (DFS) | Salas a las que se puede llegar ahora y zonas que quedan aisladas tras puertas selladas | Grafo, diccionario |
 | 11 | Árbol de misiones | Árbol con sangría (preorden), disponibles por etapa (por niveles) y rupias por rama (postorden) | Árbol, diccionario |
 | 12 | Estado del mundo | Salas visitadas, tesoros, enemigos vencidos, rupias y puertas selladas | Diccionario |
-| 13 | Salir | Resumen final de la partida | Todas |
+| 13 | Ordenar inventario | Merge sort por nombre, sin distinguir mayúsculas | Lista, ordenamiento |
+| 14 | Buscar un objeto | Búsqueda binaria sobre la bolsa ordenada, comparada con la lineal | Lista, búsqueda |
+| 15 | Ranking de héroes | Tabla ordenada por puntaje y búsqueda de un héroe por nombre | Ordenamiento, búsqueda, diccionario |
+| 16 | Salir | Resumen final y registro en el ranking | Todas |
+| — | Sala del jefe | Combate final por turnos y pantalla final | Cola, diccionario, lista |
 
 Además, al iniciar la partida se generan la mazmorra recursiva, el grafo con atajos y las puertas selladas. Las misiones se completan solas al cumplir su condición: dan rupias y abren puertas.
 
@@ -335,6 +435,10 @@ El programa **nunca se cierra con un error**: muestra un mensaje claro y sigue.
 | Pila (CP2) | `append` / `pop` | O(1) | Se opera solo en la cima |
 | Cola (CP2) | `append` / `popleft` de `deque` | O(1) | `list.pop(0)` sería O(n) |
 | Mazmorra (CP2) | Generación recursiva | O(b^d) | b = ramificación, d = profundidad |
+| Ordenamiento (final) | `merge_sort` | O(n log n) tiempo, O(n) memoria | log n niveles de división y O(n) de mezcla por nivel |
+| Búsqueda (final) | `busqueda_binaria` | O(log n) | Cada comparación descarta la mitad (lista ordenada) |
+| Búsqueda (comparación) | `busqueda_lineal` / `usar_objeto` con `in` | O(n) | Revisa elemento por elemento |
+| Cola (final) | Cada turno del combate | O(1) | `popleft` + `append`; el combate completo es O(t), t = turnos |
 
 ---
 

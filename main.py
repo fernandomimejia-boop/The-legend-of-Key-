@@ -1,5 +1,5 @@
 """
-Archivo central - Aventura Algorítmica (Checkpoint 3)
+Archivo central - Aventura Algorítmica (Checkpoint final)
 La Leyenda de Zelda: El Ascenso de Vaati
 
 Integra en una partida jugable todas las estructuras del proyecto:
@@ -11,6 +11,8 @@ Integra en una partida jugable todas las estructuras del proyecto:
                                    BFS para rutas y DFS para zonas alcanzables.
     - misiones.py   -> Árbol      de misiones que dependen de la anterior.
     - estado.py     -> Diccionario con el estado del mundo.
+    - ordenamiento.py y ranking.py -> Ordenamiento (merge sort) y búsqueda
+                                   binaria: inventario y ranking de héroes.
 
 CÓMO TRABAJAN JUNTAS (Checkpoint 3):
     1. Link se mueve por las aristas del GRAFO. Las puertas selladas viven en
@@ -36,6 +38,9 @@ Decisiones de diseño (documentadas también en el README):
        descubrió: las salas siguen visitadas, los eventos vividos siguen
        contados y las misiones completadas (con sus rupias y sus puertas
        abiertas) no se pierden.
+    7. Combate final (checkpoint final): al entrar a la sala del jefe se pelea
+       con una cola de turnos. Los objetos curativos que Link gasta en el
+       combate no vuelven al deshacer, igual que los eventos ya vividos.
 """
 
 import sys
@@ -47,6 +52,8 @@ import eventos
 import mazmorra
 import misiones
 import estado as mundo
+import ordenamiento
+import ranking
 
 
 # ----------------------------------------------------------------------
@@ -65,7 +72,10 @@ OPCION_RUTA = 9
 OPCION_MAPA = 10
 OPCION_MISIONES = 11
 OPCION_ESTADO = 12
-OPCION_SALIR = 13
+OPCION_ORDENAR = 13
+OPCION_BUSCAR = 14
+OPCION_RANKING = 15
+OPCION_SALIR = 16
 
 # Objetos con los que Link empieza la aventura (lore del Checkpoint 1)
 OBJETOS_INICIALES = ["Espada Minish", "Pluma de Roc"]
@@ -117,6 +127,27 @@ def leer_opcion_numerica(mensaje, minimo, maximo):
     return numero
 
 
+def leer_texto(mensaje):
+    """
+    Lee un texto no vacío. ROBUSTEZ: si el usuario solo presiona Enter o
+    escribe espacios, retorna None y quien llama muestra un mensaje.
+    """
+    texto = leer_entrada(mensaje).strip()
+    return texto if texto else None
+
+
+def pedir_nombre_heroe():
+    """
+    Pide el nombre del héroe para el ranking. Enter vacío = "Link";
+    se recorta a 20 caracteres para que la tabla no se descuadre.
+    """
+    nombre = leer_texto("¿Cómo se llama tu héroe? (Enter para 'Link'): ") or "Link"
+    if len(nombre) > 20:
+        print("[i] El nombre es muy largo; se usarán los primeros 20 caracteres.")
+        nombre = nombre[:20]
+    return nombre
+
+
 # ----------------------------------------------------------------------
 # Pantallas
 # ----------------------------------------------------------------------
@@ -125,7 +156,7 @@ def mostrar_encabezado():
     """Imprime la portada temática del juego."""
     print("==================================================")
     print("     LA LEYENDA DE ZELDA: EL ASCENSO DE VAATI     ")
-    print("        Aventura Algorítmica - Checkpoint 3       ")
+    print("      Aventura Algorítmica - Checkpoint final     ")
     print("==================================================")
     print("Héroe: Link | Antagonista: Vaati | Región: Hyrule\n")
 
@@ -133,7 +164,7 @@ def mostrar_encabezado():
 def mostrar_menu(partida):
     """Muestra la ubicación, las rupias y las opciones del menú principal."""
     print("\n--------------------------------------------------")
-    print(f"📍 Link está en: {partida['sala']}")
+    print(f"📍 {partida['heroe']} está en: {partida['sala']}")
     print(f"💎 Rupias: {partida['estado']['rupias']}")
     print("--------------------------------------------------")
     print(" 1. Moverse a otra sala")
@@ -148,7 +179,10 @@ def mostrar_menu(partida):
     print("10. Ver salas alcanzables y zonas aisladas (DFS)")
     print("11. Ver árbol de misiones")
     print("12. Ver estado del mundo")
-    print("13. Salir del juego")
+    print("13. Ordenar inventario (merge sort)")
+    print("14. Buscar un objeto en la bolsa (búsqueda binaria)")
+    print("15. Ver ranking de héroes")
+    print("16. Salir del juego")
 
 
 def mostrar_inventario(mochila):
@@ -192,8 +226,7 @@ def indicadores(partida):
     est = partida["estado"]
     datos = mundo.resumen_estado(est)
     datos["hadas"] = mundo.contar_eventos(est, "hada")
-    jefe = mundo.obtener_sala(est, partida["jefe"]) if partida["jefe"] else None
-    datos["jefe_derrotado"] = 1 if jefe and jefe["visitada"] else 0
+    datos["jefe_derrotado"] = 1 if partida.get("vaati_derrotado") else 0
     return datos
 
 
@@ -215,7 +248,6 @@ def revisar_misiones(partida):
             print(f"   🌬️  El viento de Vaati se disipa: se abre la puerta {a} <-> {b}.")
         if mision.nombre == "Derrotar a Vaati":
             print("\n✨ ¡Vaati ha sido derrotado! El Palacio de los Vientos vuelve a la calma.")
-            print("   Hyrule está a salvo. Puedes seguir explorando o salir del juego.")
         disponibles = [m.nombre for m in misiones.misiones_disponibles(partida["misiones"])]
         hijas = [h.nombre for h in mision.hijos if h.nombre in disponibles]
         if hijas:
@@ -255,13 +287,10 @@ def intentar_recoger_tesoro(partida):
         return
 
     objeto = datos["tesoro"]
-    vaati, _ = misiones.buscar_mision(partida["misiones"], "Derrotar a Vaati")
-    if mazmorra.MARCADOR_JEFE in sala and vaati is not None and vaati.completada:
+    if mazmorra.MARCADOR_JEFE in sala:
+        if not partida.get("vaati_derrotado"):
+            return                       # el tesoro del jefe solo cae al vencerlo
         print(f"\n✨ Link recoge el {objeto} que Vaati dejó al ser derrotado.")
-    elif mazmorra.MARCADOR_JEFE in sala:
-        print("\n🌀 ¡Vaati aparece envuelto en un torbellino oscuro!")
-        print("⚔️  Link resiste el viento y lo derrota con la Espada Minish.")
-        print(f"✨ Vaati deja caer el {objeto}.")
     else:
         print("\n🎁 ¡Da-da-da-daaa! Link abre un cofre antiguo.")
 
@@ -341,10 +370,21 @@ def accion_moverse(partida):
     if mundo.marcar_visitada(partida["estado"], destino):
         visitadas = len(mundo.salas_visitadas(partida["estado"]))
         print(f"   🗺️  Sala nueva descubierta ({visitadas} de {partida['grafo'].num_vertices()}).")
+    # (e) Combate final (cola de turnos) al entrar por primera vez con el jefe
+    if destino == partida["jefe"] and not partida.get("vaati_derrotado"):
+        resultado = eventos.combate_final(partida["mochila"])
+        for objeto in resultado["objetos_usados"]:          # se gastan (lista)
+            inventario.soltar_objeto(partida["mochila"], objeto)
+        partida["vaati_derrotado"] = resultado["victoria"]
+
     intentar_recoger_tesoro(partida)
 
-    # (e) Misiones (árbol)
+    # (f) Misiones (árbol)
     revisar_misiones(partida)
+
+    # (g) Final de la aventura
+    if partida.get("vaati_derrotado") and not partida.get("final_mostrado"):
+        pantalla_final(partida)
 
 
 def revertir_accion(partida, accion):
@@ -547,11 +587,115 @@ def accion_mapa(partida):
         print("  No hay zonas aisladas: todo el palacio está conectado.")
 
 
+def accion_ordenar_inventario(partida):
+    """
+    Opción 13. Ordena la bolsa de Link por nombre (sin distinguir mayúsculas)
+    con merge sort, implementado a mano en ordenamiento.py. O(n log n).
+    ROBUSTEZ: bolsa vacía -> mensaje.
+    """
+    mochila = partida["mochila"]
+    if len(mochila) == 0:
+        print("[!] La bolsa está vacía: no hay nada que ordenar.")
+        return
+    mochila[:] = ordenamiento.merge_sort(mochila, clave=str.lower)
+    print("[OK] Ezlo acomoda la bolsa en orden alfabético (merge sort):")
+    mostrar_inventario(mochila)
+
+
+def accion_buscar_objeto(partida):
+    """
+    Opción 14. Busca un objeto por nombre con BÚSQUEDA BINARIA sobre una
+    copia ordenada de la bolsa, y muestra cuántas comparaciones hizo frente
+    a la búsqueda lineal. O(log n) contra O(n).
+    ROBUSTEZ: bolsa vacía, texto vacío u objeto inexistente -> mensaje.
+    """
+    mochila = partida["mochila"]
+    if len(mochila) == 0:
+        print("[!] La bolsa está vacía: no hay nada que buscar.")
+        return
+    nombre = leer_texto("¿Qué objeto buscas? ")
+    if nombre is None:
+        print("[!] Escribe el nombre de un objeto.")
+        return
+    ordenada = ordenamiento.merge_sort(mochila, clave=str.lower)
+    indice, comparaciones = ordenamiento.busqueda_binaria(ordenada, nombre, str.lower)
+    _, lineales = ordenamiento.busqueda_lineal(mochila, nombre, str.lower)
+    if indice == -1:
+        print(f"[X] '{nombre}' no está en la bolsa. "
+              f"(Búsqueda binaria: {comparaciones} comparación(es); lineal: {lineales})")
+        return
+    print(f"[OK] ¡{ordenada[indice]} está en la bolsa! Posición {indice + 1} de {len(ordenada)} "
+          f"en orden alfabético.")
+    print(f"     Búsqueda binaria: {comparaciones} comparación(es) | lineal: {lineales}")
+
+
+def accion_ranking(partida):
+    """
+    Opción 15. Muestra el ranking de héroes ordenado por puntaje (merge sort)
+    y permite buscar a un héroe por nombre (búsqueda binaria).
+    """
+    ranking.mostrar_ranking()
+    print("  1) Buscar a un héroe por nombre")
+    print("  2) Volver")
+    opcion = leer_opcion_numerica("Opción: ", 1, 2)
+    if opcion != 1:
+        return
+    nombre = leer_texto("Nombre del héroe: ")
+    if nombre is None:
+        print("[!] Escribe un nombre.")
+        return
+    mejor, comparaciones = ranking.buscar_heroe(nombre)
+    if mejor is None:
+        print(f"[X] '{nombre}' no está en el libro de héroes ({comparaciones} comparación(es)).")
+    else:
+        estado_txt = "venció a Vaati" if mejor.get("victoria") else "no llegó a vencer a Vaati"
+        print(f"[OK] Mejor partida de {mejor['nombre']}: {mejor['puntaje']} pts, {estado_txt} "
+              f"({comparaciones} comparación(es) de búsqueda binaria).")
+
+
+def registrar_en_ranking(partida):
+    """
+    Registra la partida en el ranking una sola vez y muestra su posición.
+    ROBUSTEZ: si ya se registró (acción repetida), no la duplica.
+    """
+    if partida.get("registrada"):
+        return
+    info = indicadores(partida)
+    puntaje, posicion = ranking.registrar_partida(
+        partida["heroe"], info["rupias"], misiones.contar_completadas(partida["misiones"]),
+        info["salas_visitadas"], bool(partida.get("vaati_derrotado")))
+    partida["registrada"] = True
+    print(f"\n📜 {partida['heroe']} entra al libro de héroes con {puntaje} puntos: "
+          f"lugar #{posicion}.")
+
+
+def pantalla_final(partida):
+    """
+    FINAL DE LA AVENTURA: se muestra al vencer a Vaati. Registra el puntaje,
+    muestra el ranking y deja elegir entre seguir explorando o terminar.
+    """
+    partida["final_mostrado"] = True
+    print("\n" + "=" * 54)
+    print("   ✨  FIN DE LA AVENTURA: HYRULE ESTÁ A SALVO  ✨")
+    print("=" * 54)
+    print(f"  {partida['heroe']} derrotó a Vaati y recuperó el Elemento del Viento.")
+    registrar_en_ranking(partida)
+    ranking.mostrar_ranking(limite=5)
+    print("\n  1) Seguir explorando el palacio")
+    print("  2) Terminar la aventura")
+    opcion = leer_opcion_numerica("Opción: ", 1, 2)
+    if opcion == 2:
+        partida["terminada"] = True
+        accion_salir(partida)
+    else:
+        print("[i] Link sigue explorando. El menú tiene la opción 16 para salir.")
+
+
 def accion_salir(partida):
-    """Opción 13. Resumen final de la partida."""
+    """Opción 16. Resumen final de la partida y registro en el ranking."""
     info = indicadores(partida)
     print("\n==================================================")
-    print("  Link guarda la Espada Minish y descansa.")
+    print(f"  {partida['heroe']} guarda la Espada Minish y descansa.")
     print(f"  Salas descubiertas: {info['salas_visitadas']} de {info['salas_totales']}")
     print(f"  Misiones completadas: {misiones.contar_completadas(partida['misiones'])}"
           f" de {misiones.contar_misiones(partida['misiones'])}")
@@ -561,13 +705,29 @@ def accion_salir(partida):
     else:
         print("  Vaati sigue acechando... Hyrule espera tu regreso.")
     print("==================================================")
+    registrar_en_ranking(partida)
 
 
 # ----------------------------------------------------------------------
 # Preparación de la partida
 # ----------------------------------------------------------------------
 
-def preparar_partida():
+def leer_semilla(argumentos):
+    """
+    Semilla opcional para repetir la misma mazmorra: 'python main.py 32'.
+    Sin argumento (o con uno que no es un entero) la mazmorra es aleatoria.
+    Sirve para ensayar la demostración con el mismo mapa.
+    """
+    if len(argumentos) < 2:
+        return None
+    try:
+        return int(argumentos[1])
+    except ValueError:
+        print(f"[i] '{argumentos[1]}' no es una semilla válida; la mazmorra será aleatoria.")
+        return None
+
+
+def preparar_partida(semilla=None):
     """
     Crea todas las estructuras de la partida y las conecta:
         1. Mazmorra recursiva (árbol) -> Grafo genérico + 2 atajos (ciclos).
@@ -577,7 +737,7 @@ def preparar_partida():
         4. Inventario, historial, cola de eventos y cola de turnos (CP1 y CP2).
     Retorna el diccionario 'partida', o None si la mazmorra no se pudo crear.
     """
-    mapa = mazmorra.crear_mazmorra(profundidad_maxima=3, limite_salas=15)
+    mapa = mazmorra.crear_mazmorra(profundidad_maxima=3, limite_salas=15, semilla=semilla)
     if not mapa:
         print("[!] El Palacio de los Vientos no pudo formarse. Fin de la aventura.")
         return None
@@ -626,6 +786,8 @@ def preparar_partida():
             "La risa de Vaati resuena entre los muros",
         ]),
         "combatientes": deque(["Link", "Moblin", "Octorok"]),
+        "heroe": "Link",
+        "vaati_derrotado": False,
     }
 
     print("\nEzlo te entrega el equipo de un héroe de Hyrule:")
@@ -646,9 +808,10 @@ def main():
     muestra un mensaje y reinicia el ciclo con continue.
     """
     mostrar_encabezado()
-    partida = preparar_partida()
+    partida = preparar_partida(leer_semilla(sys.argv))
     if partida is None:
         return
+    partida["heroe"] = pedir_nombre_heroe()
 
     print("\nEzlo te susurra: \"Link, Vaati se oculta tras una puerta sellada por el viento.")
     print("Completa las misiones del palacio para abrirla.\"")
@@ -667,6 +830,9 @@ def main():
         OPCION_MAPA: accion_mapa,
         OPCION_MISIONES: lambda p: misiones.mostrar_misiones(p["misiones"], indicadores(p)),
         OPCION_ESTADO: lambda p: mundo.mostrar_estado(p["estado"]),
+        OPCION_ORDENAR: accion_ordenar_inventario,
+        OPCION_BUSCAR: accion_buscar_objeto,
+        OPCION_RANKING: accion_ranking,
     }
 
     while True:
@@ -678,6 +844,8 @@ def main():
             accion_salir(partida)
             break
         acciones[opcion](partida)
+        if partida.get("terminada"):
+            break
 
 
 if __name__ == "__main__":
