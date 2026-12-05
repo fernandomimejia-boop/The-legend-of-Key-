@@ -20,6 +20,82 @@ El reparto de la presentación final está en **Checkpoint final · Reparto de l
 
 ## Cómo ejecutar el juego
 
+### Ventana gráfica (opcional)
+
+En la carpeta `codigo`, ejecuta:
+
+```bash
+python main_grafico.py 32
+```
+
+La semilla `32` permite repetir el mismo mapa; también se puede ejecutar sin ella.
+Link se mueve con **WASD** o las **flechas** dentro de cada sala. Al caminar
+hasta una puerta, pasa a la sala vecina; también se puede hacer clic en una
+puerta. Las puertas con sello rojo se abren al cumplir su misión. Cada sala
+tiene arte pixel propio; el mapa muestra las conexiones reales del grafo y
+permite hacer clic en un destino para resaltar la ruta BFS. Los cofres esperan
+a que Link se acerque y pulse E. Los enemigos bloquean las salidas hasta ser
+derrotados con Espacio; después se procesa el evento de la cola. El panel
+derecho enseña líneas reales del código y explica qué estructura interviene.
+Los controles se muestran abajo y abren menús al pulsarlos. El arte de la
+carpeta `arte` es original y está incluido en el proyecto.
+
+La tarjeta OBJETIVO indica qué hacer y qué puerta seguir. La puerta dorada
+con estrella conduce al siguiente objetivo, y la azul marca el regreso a la
+sala anterior. Al cruzar, Link aparece junto a la puerta por la que llegó;
+esa puerta queda en el lado opuesto para que avanzar con la misma tecla no
+lo envíe de vuelta. El mapa resalta en amarillo el camino recomendado.
+
+En el modo gráfico, los curativos recuperan corazones, la Pluma y las Botas
+aceleran a Link, la Capa protege de golpes, y el Boomerang y el Brazalete
+potencian un ataque. Vaati se combate en pantalla antes de ejecutar el combate
+final por turnos del proyecto. El modo de consola conserva su comportamiento
+original.
+
+El panel derecho tiene botones **Atacar**, **Curar** y **Abrir** cuando corresponde.
+Un enemigo avisa al entrar en la sala; después de cada golpe de Link contraataca
+visiblemente y resta un corazón, salvo que la Capa lo bloquee. Curar consume
+una Jarra Mágica o un Fragmento de Corazón. El golpe de Link, el contraataque
+y la curación tienen efectos en pantalla; los rótulos usan fondos oscuros para
+leerse sobre los pisos.
+
+Cada sala tiene una vasija que puede romperse una sola vez con **E** al acercarse
+(o con **Espacio** si no hay combate). La vasija de la entrada contiene una
+**Jarra Mágica**, así que el jugador dispone de una cura desde el comienzo.
+Otras vasijas dejan rupias, jarras o corazones visibles en el suelo. Para recoger
+un corazón, acércate y pulsa **E** cuando falte vida; restaura un corazón.
+**C** o el botón Curar usa un curativo de la bolsa. Los cofres siguen siendo
+interactivos con **E** y conservan sus tesoros y misiones originales.
+
+| Tecla | Acción |
+|---|---|
+| WASD o flechas | Mover a Link |
+| E | Abrir un cofre, romper una vasija o recoger un corazón cercano |
+| Espacio | Atacar a un enemigo o a Vaati; romper una vasija cercana fuera de combate |
+| C | Curar con un objeto disponible |
+| I o U | Abrir bolsa y usar un objeto |
+| M | Ver el mapa del grafo y elegir una ruta BFS |
+| Q | Ver árbol de misiones |
+| H | Ver crónica |
+| F | Explorar eventos de la cola |
+| Z | Deshacer |
+| O | Deshacer varias acciones con la Ocarina |
+| R | Buscar ruta corta (BFS) |
+| B | Ver ranking |
+| T | Simular turnos |
+| Tab | Ver ayuda |
+| Esc | Cerrar un menú |
+
+Al cerrar la ventana se registra la partida igual que al salir por consola.
+
+Esta ventana usa `tkinter`, incluido con las instalaciones normales de Python
+para Windows. No hace falta instalar Pillow para jugar; solo sirve si quieres
+regenerar el arte con `python arte/generar_arte.py`. La lógica de las
+estructuras sigue en los mismos módulos: `palacio_visual.py` reutiliza la
+opción de movimiento de `main.py` y `main_grafico.py` abre la interfaz.
+
+### Consola original
+
 **Requisitos:** Python 3.8 o superior. No hay que instalar nada: `collections` y `random` vienen con Python.
 
 ```bash

@@ -364,7 +364,15 @@ def accion_moverse(partida):
     partida["sala"] = destino
 
     # (c) Evento (cola) -> estado (diccionario)
-    aplicar_evento(partida, eventos.procesar_siguiente_evento(partida["cola"]))
+    if (partida.get("modo_grafico") and destino != partida["jefe"]
+            and partida["cola"]
+            and eventos.tipo_de_evento(partida["cola"][0]) == "enemigo"):
+        # En la ventana gráfica, el evento espera a que Link venza al enemigo
+        # visible. La cola se procesa al terminar el encuentro.
+        partida["enemigo_pendiente"] = True
+        print("⚔️ Un enemigo te cierra el paso. Usa ESPACIO para combatir.")
+    else:
+        aplicar_evento(partida, eventos.procesar_siguiente_evento(partida["cola"]))
 
     # (d) Estado del mundo y tesoro
     if mundo.marcar_visitada(partida["estado"], destino):
@@ -372,12 +380,17 @@ def accion_moverse(partida):
         print(f"   🗺️  Sala nueva descubierta ({visitadas} de {partida['grafo'].num_vertices()}).")
     # (e) Combate final (cola de turnos) al entrar por primera vez con el jefe
     if destino == partida["jefe"] and not partida.get("vaati_derrotado"):
-        resultado = eventos.combate_final(partida["mochila"])
-        for objeto in resultado["objetos_usados"]:          # se gastan (lista)
-            inventario.soltar_objeto(partida["mochila"], objeto)
-        partida["vaati_derrotado"] = resultado["victoria"]
+        if partida.get("modo_grafico"):
+            partida["jefe_pendiente"] = True
+            print("⚡ Vaati aparece en la sala. Usa ESPACIO para enfrentarlo.")
+        else:
+            resultado = eventos.combate_final(partida["mochila"])
+            for objeto in resultado["objetos_usados"]:          # se gastan (lista)
+                inventario.soltar_objeto(partida["mochila"], objeto)
+            partida["vaati_derrotado"] = resultado["victoria"]
 
-    intentar_recoger_tesoro(partida)
+    if not partida.get("modo_grafico"):
+        intentar_recoger_tesoro(partida)
 
     # (f) Misiones (árbol)
     revisar_misiones(partida)
